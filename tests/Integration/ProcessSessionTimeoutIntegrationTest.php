@@ -14,6 +14,9 @@ final class ProcessSessionTimeoutIntegrationTest extends TestCase
 {
     private string $scriptPath;
 
+    /** @var resource|null */
+    private $process = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -55,6 +58,10 @@ PHP;
 
     protected function tearDown(): void
     {
+        if ($this->process !== null) {
+            proc_terminate($this->process);
+            proc_close($this->process);
+        }
         @unlink($this->scriptPath);
         parent::tearDown();
     }
@@ -66,8 +73,8 @@ PHP;
             1 => ['pipe', 'w'], // child STDOUT
             2 => ['pipe', 'w'], // child STDERR
         ];
-        $process = proc_open([PHP_BINARY, $this->scriptPath], $descriptors, $pipes);
-        $this->assertIsResource($process, 'Failed to start child process');
+        $this->process = proc_open([PHP_BINARY, $this->scriptPath], $descriptors, $pipes);
+        $this->assertIsResource($this->process, 'Failed to start child process');
 
         [$stdin, $stdout, $stderr] = $pipes;
 
@@ -77,9 +84,5 @@ PHP;
         $this->expectException(ErrorMessageException::class);
         $this->expectExceptionMessage('Unhandled request');
         $session->request(new LogMessage('ping', 'info'), 0.1)->await();
-
-        // clean up
-        proc_terminate($process);
-        proc_close($process);
     }
 }

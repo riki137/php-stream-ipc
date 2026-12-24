@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Optimized `NativeIpcPeer` for many short-lived processes: finished ones are dropped from the event loop as soon as they close their pipes. 60 finished processes used to cost 5.3 s of CPU while waiting for one more, now it's 0.1 s
+- Sessions clean up after themselves and free their pipes when the other side exits
+- `NativeIpcPeer::tick()` sleeps through its timeout when there are no open streams
 
+### Fixed
+- A process that dies in the middle of a message is handled as a closed stream, `tick()` used to wait for the rest forever
 
 ## [1.0.0] - 2025-08-13
 Seems stable to me! Runs in production for a while now.
