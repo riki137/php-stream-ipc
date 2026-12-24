@@ -63,16 +63,14 @@ final class NativeFrameReader
             $chunk = fread($this->stream, 8192);
             if ($chunk === '' || $chunk === false) {
                 if (feof($this->stream)) {
-                    if (!$this->codec->hasBufferedData()) {
-                        throw new StreamClosedException();
-                    }
-                } else {
-                    // no data right now, retry
-                    continue;
+                    // whatever is still buffered is an incomplete frame, the rest of it will never come
+                    throw new StreamClosedException();
                 }
+                // no data right now, retry
+                continue;
             }
 
-            $messages = $this->codec->feed($chunk ?: '');
+            $messages = $this->codec->feed($chunk);
             if ($messages !== []) {
                 return $messages;
             }

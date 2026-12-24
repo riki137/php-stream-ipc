@@ -132,9 +132,27 @@ final class NativeIpcPeer extends IpcPeer
         }
     }
 
+    /**
+     * Forget a stream whose other end was closed. It would be reported as readable forever, so every tick would
+     * return immediately. The session goes away together with its last stream.
+     */
+    private function removeClosedStream(int $key, IpcSession $session): void
+    {
+        unset($this->fdMap[$key], $this->readSet[$key]);
+        foreach ($this->fdMap as [$sess, $_]) {
+            if ($sess === $session) {
+                return;
+            }
+        }
+        $this->removeSession($session);
+    }
+
     public function tick(?float $timeout = null): void
     {
         if ($this->readSet === []) {
+            if ($timeout > 0) {
+                usleep((int)($timeout * self::USEC));
+            }
             return;
         }
 
@@ -164,6 +182,9 @@ final class NativeIpcPeer extends IpcPeer
 
             // drain everything currently available
             $messages = $transport->readFromStream($stream);
+            if (feof($stream)) {
+                $this->removeClosedStream($key, $session);
+            }
             foreach ($messages as $m) {
                 $session->dispatch($m);
             }
